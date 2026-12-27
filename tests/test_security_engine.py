@@ -5,6 +5,8 @@ import tempfile
 import unittest
 import io
 import json
+import base64
+import gzip
 from unittest import mock
 import urllib.error
 
@@ -12,6 +14,7 @@ from security_engine.autofix import AutoFixError, _validate_patch_paths, apply_c
 from security_engine.benchmark import benchmark_markdown, run_benchmark
 from security_engine.cli import _parser, _resolve_scan_limits, main as cli_main
 from security_engine.engine import SecurityScanner, verify_candidate
+from security_engine.github import upload_sarif
 from security_engine.ignore import collect_files
 from security_engine.prompts import make_model1_prompt
 from security_engine.providers import _request_payload
@@ -124,6 +127,28 @@ class SecurityEngineTests(unittest.TestCase):
         result = sarif["runs"][0]["results"][0]
         self.assertEqual(result["locations"][0]["physicalLocation"]["region"]["startLine"], 4)
         self.assertEqual(result["locations"][0]["physicalLocation"]["artifactLocation"]["uri"], "src/app.py")
+
+    def test_sarif_upload_uses_base64_encoded_gzip(self) -> None:
+        sarif = {"version": "2.1.0", "runs": []}
+        env = {
+            "GITHUB_REPOSITORY": "owner/repo",
+            "GITHUB_SHA": "a" * 40,
+            "GITHUB_REF": "refs/heads/main",
+        }
+        with mock.patch.dict(os.environ, env), mock.patch(
+            "security_engine.github.github_request", return_value={"id": "queued"},
+        ) as request:
+            response = upload_sarif(sarif, token="test-token")
+
+        self.assertEqual(response, {"id": "queued"})
+        method, endpoint, payload = request.call_args.args[:3]
+        self.assertEqual(method, "POST")
+        self.assertEqual(endpoint, "/repos/owner/repo/code-scanning/sarifs")
+        encoded_sarif = base64.b64decode(payload["sarif"])
+        self.assertEqual(
+            json.loads(gzip.decompress(encoded_sarif).decode("utf-8")),
+            sarif,
+        )
 
     def test_autofix_rejects_traversal_paths(self) -> None:
         with self.assertRaises(AutoFixError):

@@ -1,14 +1,13 @@
 from __future__ import annotations
 
 import base64
-import io
+import gzip
 import json
 import os
 import re
 import urllib.error
 import urllib.parse
 import urllib.request
-import zipfile
 from typing import Any
 
 
@@ -68,13 +67,11 @@ def upload_sarif(sarif: dict[str, Any], token: str | None = None) -> dict[str, A
     if not ref.startswith("refs/"):
         raise GitHubError("GITHUB_REF geçerli ref değil.")
 
-    buffer = io.BytesIO()
-    with zipfile.ZipFile(buffer, "w", compression=zipfile.ZIP_DEFLATED) as archive:
-        archive.writestr("scan.sarif", json.dumps(sarif, ensure_ascii=False))
+    compressed_sarif = gzip.compress(json.dumps(sarif, ensure_ascii=False).encode("utf-8"))
     payload = {
         "commit_sha": commit_sha,
         "ref": ref,
-        "sarif": base64.b64encode(buffer.getvalue()).decode("ascii"),
+        "sarif": base64.b64encode(compressed_sarif).decode("ascii"),
         "tool_name": "TriageGuard",
     }
     endpoint = f"/repos/{repository}/code-scanning/sarifs"
