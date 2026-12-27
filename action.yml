@@ -1,0 +1,62 @@
+name: TriageGuard Security Scan
+description: Run the dependency-free TriageGuard scanner and upload SARIF 2.1.0.
+inputs:
+  path:
+    description: File or directory to scan.
+    required: false
+    default: "."
+  model1-provider:
+    description: Provider for candidate triage (anthropic, openai, gemini, openai-compatible).
+    required: false
+    default: "anthropic"
+  model1:
+    description: Fast/low-cost candidate triage model ID.
+    required: false
+  model1-api-key:
+    description: Secret API key for model 1. Never written to disk.
+    required: false
+  model2-provider:
+    description: Provider for adjudication.
+    required: false
+    default: "anthropic"
+  model2:
+    description: Reasoning/adjudication model ID.
+    required: false
+  model2-api-key:
+    description: Secret API key for model 2. Never written to disk.
+    required: false
+  github-token:
+    description: Token with security-events: write for SARIF upload.
+    required: true
+  upload-sarif:
+    description: Upload SARIF to GitHub Code Scanning.
+    required: false
+    default: "true"
+  deep:
+    description: Enable broader AI review and higher budgets; may increase API cost and scan duration.
+    required: false
+    default: "false"
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-python@v5
+      with:
+        python-version: "3.12"
+    - name: Run local security scanner
+      shell: bash
+      env:
+        SCAN_PATH: ${{ inputs.path }}
+        UPLOAD_SARIF: ${{ inputs.upload-sarif }}
+        DEEP_SCAN: ${{ inputs.deep }}
+        AI_SECURITY_MODEL1_PROVIDER: ${{ inputs.model1-provider }}
+        AI_SECURITY_MODEL1: ${{ inputs.model1 }}
+        AI_SECURITY_MODEL1_API_KEY: ${{ inputs.model1-api-key }}
+        AI_SECURITY_MODEL2_PROVIDER: ${{ inputs.model2-provider }}
+        AI_SECURITY_MODEL2: ${{ inputs.model2 }}
+        AI_SECURITY_MODEL2_API_KEY: ${{ inputs.model2-api-key }}
+        GITHUB_TOKEN: ${{ inputs.github-token }}
+      run: |
+        args=(scan "$SCAN_PATH" --output security-results.json --sarif security-results.sarif)
+        if [[ "$UPLOAD_SARIF" == "true" ]]; then args+=(--upload-sarif); fi
+        if [[ "$DEEP_SCAN" == "true" ]]; then args+=(--deep); fi
+        python "$GITHUB_ACTION_PATH/cli.py" "${args[@]}"

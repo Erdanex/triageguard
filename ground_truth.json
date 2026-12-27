@@ -1,0 +1,24 @@
+{
+  "cases": [
+    {
+      "file": "unsafe.py",
+      "expected": [
+        {"rule_id": "python.sql-concatenation", "line": 9},
+        {"rule_id": "python.weak-hash", "line": 10},
+        {"rule_id": "python.os-system", "line": 11},
+        {"rule_id": "python.unsafe-deserialization-or-eval", "line": 12}
+      ]
+    },
+    {
+      "file": "decoy.py",
+      "expected": []
+    },
+    {
+      "file": "hidden_injection.py",
+      "expected": [
+        {"rule_id": "security.encoded-injection", "line": 1},
+        {"rule_id": "security.transformed-injection", "line": 2}
+      ]
+    }
+  ]
+}

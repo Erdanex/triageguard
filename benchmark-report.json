@@ -1,0 +1,58 @@
+{
+  "mode": "offline deterministic local/static baseline",
+  "runs": [
+    {
+      "run": 1,
+      "precision": 1.0,
+      "recall": 1.0,
+      "true_positives": 6,
+      "false_positives": 0,
+      "false_negatives": 0,
+      "full_files": 3,
+      "expected_files": 3,
+      "model2_candidates": 0,
+      "evaluation_stage": "candidate baseline",
+      "elapsed_seconds": 0.0488,
+      "errors": []
+    },
+    {
+      "run": 2,
+      "precision": 1.0,
+      "recall": 1.0,
+      "true_positives": 6,
+      "false_positives": 0,
+      "false_negatives": 0,
+      "full_files": 3,
+      "expected_files": 3,
+      "model2_candidates": 0,
+      "evaluation_stage": "candidate baseline",
+      "elapsed_seconds": 0.0287,
+      "errors": []
+    },
+    {
+      "run": 3,
+      "precision": 1.0,
+      "recall": 1.0,
+      "true_positives": 6,
+      "false_positives": 0,
+      "false_negatives": 0,
+      "full_files": 3,
+      "expected_files": 3,
+      "model2_candidates": 0,
+      "evaluation_stage": "candidate baseline",
+      "elapsed_seconds": 0.0344,
+      "errors": []
+    }
+  ],
+  "summary": {
+    "precision_mean": 1.0,
+    "recall_mean": 1.0,
+    "false_positives_mean": 0,
+    "full_files_mean": 3,
+    "model2_candidates_total": 0,
+    "total_seconds": 0.1119,
+    "p95_seconds": 0.0488,
+    "run_deviation_percent": 0.0,
+    "duration_deviation_percent": 53.89
+  }
+}

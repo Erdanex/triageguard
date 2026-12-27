@@ -1,0 +1,8 @@
+# Extra repository-specific patterns. Built-in exclusions are always active.
+coverage/
+reports/
+*.min.js
+benchmark-report.*
+scan-report.json
+security-results.*
+autofix-result.json
