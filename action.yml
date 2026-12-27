@@ -26,7 +26,7 @@ inputs:
     description: Secret API key for model 2. Never written to disk.
     required: false
   github-token:
-    description: Token with security-events: write for SARIF upload.
+    description: "Token with security-events: write for SARIF upload."
     required: true
   upload-sarif:
     description: Upload SARIF to GitHub Code Scanning.
