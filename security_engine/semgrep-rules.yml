@@ -1,0 +1,41 @@
+rules:
+  - id: local.python.os-system
+    languages: [python]
+    severity: WARNING
+    message: Avoid shell command construction with os.system.
+    pattern: os.system(...)
+
+  - id: local.python.unsafe-deserialization
+    languages: [python]
+    severity: ERROR
+    message: pickle.loads can execute attacker-controlled object payloads.
+    pattern: pickle.loads(...)
+
+  - id: local.python.dynamic-eval
+    languages: [python]
+    severity: ERROR
+    message: Dynamic evaluation executes generated or untrusted code.
+    pattern-either:
+      - pattern: eval(...)
+      - pattern: exec(...)
+
+  - id: local.python.weak-hash
+    languages: [python]
+    severity: WARNING
+    message: MD5/SHA-1 must not be used for security-sensitive hashing.
+    pattern-either:
+      - pattern: hashlib.md5(...)
+      - pattern: hashlib.sha1(...)
+
+  - id: local.python.sql-taint
+    languages: [python]
+    mode: taint
+    severity: ERROR
+    message: Untrusted input may reach a SQL execution sink.
+    pattern-sources:
+      - pattern-either:
+          - pattern: input(...)
+          - pattern: request.args.get(...)
+          - pattern: request.form.get(...)
+    pattern-sinks:
+      - pattern: $CURSOR.execute($QUERY)

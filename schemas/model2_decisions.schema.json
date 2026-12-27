@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Model 2 adjudication",
+  "type": "object",
+  "required": ["decisions"],
+  "properties": {
+    "decisions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "candidate_id",
+          "status",
+          "reason",
+          "title",
+          "severity",
+          "category",
+          "description",
+          "recommendation",
+          "patch"
+        ],
+        "properties": {
+          "candidate_id": {"type": "string"},
+          "status": {"enum": ["confirmed", "false_positive", "needs_review"]},
+          "reason": {"type": "string"},
+          "title": {"type": "string"},
+          "severity": {"enum": ["critical", "high", "medium", "low", "info"]},
+          "category": {"type": "string"},
+          "description": {"type": "string"},
+          "recommendation": {"type": "string"},
+          "patch": {"type": "string"}
+        },
+        "additionalProperties": false
+      }
+    }
+  },
+  "additionalProperties": false
+}
