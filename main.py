@@ -23,6 +23,7 @@ from scanner_core import (
     ScanResult,
     ScannerError,
     TransientOverloadError,
+    apply_safe_python_secret_patch,
     combine_scan_results,
     export_report_markdown,
     fetch_available_models,
@@ -69,12 +70,14 @@ class GuvenlikTarayiciApp(tk.Tk):
         self.provider_var = tk.StringVar(value="gemini")
         self.active_provider_id = "gemini"
         self.model_var = tk.StringVar()
+        self.model2_var = tk.StringVar()
         self.models_by_provider: dict[str, str] = {}
         self.api_key_var = tk.StringVar()
         self.api_keys_by_provider: dict[str, str] = {}
         self.fetched_key_by_provider: dict[str, str] = {}
         self.consent_var = tk.BooleanVar(value=False)
         self.deep_scan_var = tk.BooleanVar(value=False)
+        self.apply_safe_patches_var = tk.BooleanVar(value=False)
         self.show_key = False
         self.selected_file_path: str | None = None
         self.selected_folder_path: str | None = None
@@ -200,7 +203,7 @@ class GuvenlikTarayiciApp(tk.Tk):
 
         tk.Button(
             header_inner,
-            text="⚖ Aydınlatma Metni (KVKK)",
+            text="⚖ Gizlilik ve Veri Akışı",
             command=self._open_legal_dialog,
             bg=BG_CARD_ALT,
             fg="#93c5fd",
@@ -346,6 +349,31 @@ class GuvenlikTarayiciApp(tk.Tk):
             pady=7,
         )
         self.refresh_models_btn.pack(side="right")
+
+        tk.Label(
+            inner,
+            text="MODEL 2 — ADJUDICATION / İKİNCİ MODEL",
+            bg=BG_CARD,
+            fg=TEXT_MUTED,
+            font=("Segoe UI", 8, "bold"),
+        ).pack(anchor="w", pady=(0, 4))
+        model2_row = tk.Frame(inner, bg=BG_CARD)
+        model2_row.pack(fill="x", pady=(0, 14))
+        self.model2_combo = ttk.Combobox(
+            model2_row,
+            textvariable=self.model2_var,
+            style="Dark.TCombobox",
+            font=("Segoe UI", 10),
+        )
+        self.model2_combo.pack(side="left", fill="x", expand=True)
+        tk.Label(
+            model2_row,
+            text="Opsiyonel",
+            bg=BG_CARD,
+            fg=TEXT_SUBTLE,
+            font=("Segoe UI", 8),
+            padx=8,
+        ).pack(side="right")
 
         # 2. API Anahtarı
         key_header = tk.Frame(inner, bg=BG_CARD)
@@ -534,13 +562,33 @@ class GuvenlikTarayiciApp(tk.Tk):
         )
         self.deep_scan_check.pack(fill="x", anchor="w", pady=(0, 8))
 
-        # KVKK ve yurt dışı aktarım onayı
+        self.safe_patch_check = tk.Checkbutton(
+            inner,
+            text=(
+                "Klasik güvenlik algılamasını AI'dan önce çalıştır ve yalnızca kullanıcı onayıyla "
+                "güvenli, sınırlı otomatik yamaları uygula."
+            ),
+            variable=self.apply_safe_patches_var,
+            bg=BG_CARD,
+            fg="#fbbf24",
+            activebackground=BG_CARD,
+            activeforeground="#fde68a",
+            selectcolor=BG_INPUT,
+            font=("Segoe UI", 8, "bold"),
+            wraplength=290,
+            justify="left",
+            anchor="w",
+            cursor="hand2",
+        )
+        self.safe_patch_check.pack(fill="x", anchor="w", pady=(0, 8))
+
+        # Gizlilik ve yurt dışı aktarım onayı
         consent_row = tk.Frame(inner, bg=BG_CARD)
         consent_row.pack(fill="x", pady=(0, 10))
 
         self.consent_check = tk.Checkbutton(
             consent_row,
-            text="KVKK Aydınlatma Metni'ni ve seçilen dosya/klasör içeriğinin API'ye gönderileceğini onaylıyorum.",
+            text="Gizlilik ve Veri Akışı notunu ve seçilen dosya/klasör içeriğinin API'ye gönderileceğini onaylıyorum.",
             variable=self.consent_var,
             bg=BG_CARD,
             fg=TEXT_MUTED,
@@ -557,7 +605,7 @@ class GuvenlikTarayiciApp(tk.Tk):
 
         legal_link = tk.Label(
             consent_row,
-            text="Aydınlatma Metnini ve Yasal Uyarıyı Oku ↗",
+            text="Gizlilik ve Veri Akışı Notunu Oku ↗",
             bg=BG_CARD,
             fg="#60a5fa",
             font=("Segoe UI", 8, "underline"),
@@ -802,11 +850,14 @@ class GuvenlikTarayiciApp(tk.Tk):
             else []
         )
         self.model_combo["values"] = models
+        self.model2_combo["values"] = models
         if self.model_var.get() not in models:
             self.model_var.set(
                 self.models_by_provider.get(pid, "")
                 or (models[0] if models else "")
             )
+        if self.model2_var.get() not in models:
+            self.model2_var.set("")
         self.key_hint_label.configure(
             text=self._t(f"{info['name']} ({info['key_hint']}) — anahtarı girince plan modelleri çekilir")
         )
@@ -884,6 +935,7 @@ class GuvenlikTarayiciApp(tk.Tk):
             self._maybe_auto_fetch_models()
             return
         self.model_combo["values"] = models
+        self.model2_combo["values"] = models
         if not self.model_var.get().strip() and models:
             self.model_var.set(models[0])
             self.models_by_provider[provider_id] = models[0]
@@ -922,7 +974,7 @@ class GuvenlikTarayiciApp(tk.Tk):
 
     def _open_legal_dialog(self) -> None:
         dialog = tk.Toplevel(self)
-        dialog.title(self._t("KVKK Aydınlatma Metni ve Yasal Bilgilendirme"))
+        dialog.title(self._t("Gizlilik ve Veri Akışı Notu"))
         dialog.geometry("680x540")
         dialog.minsize(540, 420)
         dialog.configure(bg=BG_APP)
@@ -931,7 +983,7 @@ class GuvenlikTarayiciApp(tk.Tk):
 
         tk.Label(
             dialog,
-            text=self._t("⚖  KVKK Aydınlatma Metni ve Kullanım Koşulları"),
+            text=self._t("⚖  Gizlilik ve Veri Akışı Notu"),
             bg=BG_CARD,
             fg=TEXT_PRIMARY,
             font=("Segoe UI", 12, "bold"),
@@ -1056,7 +1108,7 @@ class GuvenlikTarayiciApp(tk.Tk):
         if not self.consent_var.get():
             messagebox.showwarning(
                 self._t("Bilgilendirme Onayı Gerekli"),
-                self._t("Lütfen taramaya başlamadan önce KVKK Aydınlatma Metni ve yurt dışı API veri aktarımı onay kutusunu işaretleyin."),
+                self._t("Lütfen taramaya başlamadan önce Gizlilik ve Veri Akışı notunu ve API veri aktarımını onaylayın."),
             )
             self._open_legal_dialog()
             return
@@ -1124,12 +1176,19 @@ class GuvenlikTarayiciApp(tk.Tk):
 
         provider_id = self.provider_var.get()
         model = self.model_var.get().strip()
+        model2 = self.model2_var.get().strip()
         if not model:
             messagebox.showwarning(
                 self._t("Model Seçilmedi"),
                 self._t("Plan Modelleri ile erişilebilir modelleri yükleyin veya model adını yazın."),
             )
             self.model_combo.focus_set()
+            return
+        if self.apply_safe_patches_var.get() and not self.selected_file_path:
+            messagebox.showwarning(
+                self._t("Yama Seçimi"),
+                self._t("Güvenli otomatik yama şu anda tek dosya taramasında kullanılabilir."),
+            )
             return
         deep_analysis = self.deep_scan_var.get()
         if deep_analysis and not selected_folder and not messagebox.askyesno(
@@ -1146,6 +1205,16 @@ class GuvenlikTarayiciApp(tk.Tk):
             ),
         ):
             return
+        apply_safe_patches = self.apply_safe_patches_var.get()
+        if apply_safe_patches and not messagebox.askyesno(
+            self._t("Güvenli Otomatik Yama — Kullanıcı Onayı"),
+            self._t(
+                "Klasik algılama, yalnızca açıkça güvenli sınırlı bir Python sabit sır "
+                "düzeltmesi için bir yama önerir ve dosyanın yedeğini oluşturur. "
+                "AI taramasından önce uygulanacak yama için onaylıyor musunuz?"
+            ),
+        ):
+            return
         self.is_scanning = True
         self.scan_btn.configure(state="disabled", text=self._t("Taranıyor..."))
         self.progress.start(12)
@@ -1156,7 +1225,7 @@ class GuvenlikTarayiciApp(tk.Tk):
 
         worker = threading.Thread(
             target=self._run_scan_worker,
-            args=(provider_id, api_key, model, file_paths, root, scan_label, skipped_files, bool(selected_folder), deep_analysis, self.language_code),
+            args=(provider_id, api_key, model, model2, file_paths, root, scan_label, skipped_files, bool(selected_folder), deep_analysis, apply_safe_patches, self.language_code),
             daemon=True,
         )
         worker.start()
@@ -1166,12 +1235,14 @@ class GuvenlikTarayiciApp(tk.Tk):
         provider_id: str,
         api_key: str,
         model: str,
+        model2: str,
         file_paths: list[str],
         root: str,
         scan_label: str,
         skipped_files: list[dict[str, str]],
         is_folder: bool,
         deep_analysis: bool = False,
+        apply_safe_patches: bool = False,
         language: str = "tr",
     ) -> None:
         last_reported = 0
@@ -1204,11 +1275,16 @@ class GuvenlikTarayiciApp(tk.Tk):
                     except ScannerError as exc:
                         skipped_files.append({"file": relative, "reason": str(exc)})
                         continue
+                if apply_safe_patches and not is_folder:
+                    applied = apply_safe_python_secret_patch(file_path)
+                    if applied:
+                        on_status(f"Güvenli otomatik yama uygulandı: {', '.join(applied)}")
                 result = scan_file(
                     provider_id,
                     api_key,
                     model,
                     file_path,
+                    model2=model2,
                     on_progress=on_progress,
                     on_status=on_status,
                     deep_analysis=deep_analysis,

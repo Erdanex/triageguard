@@ -19,11 +19,14 @@ import unicodedata
 import urllib.error
 import urllib.parse
 import urllib.request
+import ast
+import shutil
 from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any
 
 from localization import translate_finding_text
+from security_engine.pre_scan import local_candidates
 
 
 MAX_FILE_BYTES = 200_000
@@ -1388,6 +1391,53 @@ def _status_from_score(score: int) -> str:
     return "Temiz"
 
 
+def apply_safe_python_secret_patch(file_path: str) -> list[str]:
+    """Apply a narrow, reversible hard-coded-secret replacement for Python assignments."""
+    if not file_path.lower().endswith(".py"):
+        return []
+    try:
+        with open(file_path, "r", encoding="utf-8-sig", newline="") as source:
+            original = source.read()
+    except (OSError, UnicodeError):
+        return []
+
+    lines = original.splitlines(keepends=True)
+    replacements: list[tuple[int, str, str]] = []
+    assignment = re.compile(
+        r"(?P<indent>\s*)(?P<name>[A-Za-z_][A-Za-z0-9_]*)\s*=\s*(?P<quote>['\"])(?P<value>[^'\"]{8,})(?P=quote)\s*(?P<comment>#.*)?$"
+    )
+    for index, line in enumerate(lines):
+        match = assignment.match(line.rstrip("\r\n"))
+        if not match:
+            continue
+        name = match.group("name")
+        if not re.search(r"(api.?key|secret|password|passwd|token)", name, re.I):
+            continue
+        env_name = re.sub(r"[^A-Za-z0-9]+", "_", name).strip("_").upper()
+        indent = match.group("indent")
+        comment = f" {match.group('comment')}" if match.group("comment") else ""
+        replacements.append((index, env_name, f"{indent}{name} = os.environ.get({env_name!r}){comment}\n"))
+
+    if not replacements:
+        return []
+    backup_path = file_path + ".triageguard-backup"
+    if not os.path.exists(backup_path):
+        shutil.copy2(file_path, backup_path)
+    changed = list(lines)
+    env_names: list[str] = []
+    for index, env_name, replacement in replacements:
+        changed[index] = replacement
+        env_names.append(env_name)
+    if not re.search(r"(?m)^import\s+os\s*$", original):
+        changed.insert(0, "import os\n")
+    try:
+        with open(file_path, "w", encoding="utf-8", newline="") as output:
+            output.writelines(changed)
+    except OSError:
+        return []
+    return env_names
+
+
 def scan_file(
     provider_id: str,
     api_key: str,
@@ -1397,6 +1447,7 @@ def scan_file(
     on_status: Any = None,
     deep_analysis: bool = False,
     language: str = "tr",
+    model2: str = "",
 ) -> ScanResult:
     """Dosyayı okur, seçili sağlayıcıya gönderir ve ScanResult döndürür."""
     if provider_id not in PROVIDERS:
@@ -1412,6 +1463,23 @@ def scan_file(
 
     numbered_content, line_count, file_size, truncated = load_file_safely(file_path)
     file_name = os.path.basename(file_path)
+    raw_for_local = "\n".join(
+        re.sub(r"^\d+\s+\|\s?", "", line)
+        for line in numbered_content.splitlines()
+    )
+    classic_candidates = local_candidates(file_name, raw_for_local)
+    classic_findings = [
+        Finding(
+            baslik=candidate.aday_acik,
+            seviye="Yüksek" if candidate.guven_notu.startswith("high") else "Orta",
+            satir=str(candidate.start_line),
+            kategori=candidate.rule_id,
+            aciklama=candidate.kanit_kodu,
+            cozum="Yerel klasik algılama sonucudur; AI doğrulaması ve insan incelemesi gerekir.",
+            source_file=file_name,
+        )
+        for candidate in classic_candidates
+    ]
     local_injection_findings, model_hints = detect_prompt_injection_signals(numbered_content)
     user_prompt = build_user_prompt(
         file_name,
@@ -1446,6 +1514,37 @@ def scan_file(
         model_injection_flag,
         manipulation_summary,
     ) = parse_ai_response(raw_text, language=language)
+    bulgular = classic_findings + bulgular
+    if model2.strip():
+        if on_status:
+            on_status("Model 2 ile bulgular ikinci kez değerlendiriliyor...")
+        adjudication_prompt = (
+            "You are the second security model. Review the source findings below and return only the "
+            "same Turkish JSON security schema. Confirm, reject, or add findings based on evidence.\n\n"
+            f"{json.dumps({'source': numbered_content, 'findings': [b.__dict__ for b in bulgular]}, ensure_ascii=False)}"
+        )
+        try:
+            if provider_id == "gemini":
+                second_raw = call_gemini(api_key, model2.strip(), system_prompt, adjudication_prompt)
+            elif provider_id == "openai":
+                second_raw = call_openai(api_key, model2.strip(), system_prompt, adjudication_prompt)
+            else:
+                second_raw = call_claude(api_key, model2.strip(), system_prompt, adjudication_prompt)
+            second_values = parse_ai_response(second_raw, language=language)
+            second_findings = second_values[3]
+            seen = {(f.source_file, f.satir, f.kategori, f.baslik) for f in bulgular}
+            for finding in second_findings:
+                key = (finding.source_file, finding.satir, finding.kategori, finding.baslik)
+                if key not in seen:
+                    bulgular.append(finding)
+                    seen.add(key)
+            risk_skoru = max(risk_skoru, second_values[1])
+            prompt_injection_detected = prompt_injection_detected or second_values[5]
+            if second_values[0]:
+                ozet = ozet + "\n\nModel 2: " + second_values[0]
+        except (ScannerError, ValueError, RuntimeError) as exc:
+            if on_status:
+                on_status(f"Model 2 doğrulaması başarısız: {exc}")
 
     local_prompt_injection = any(
         "prompt injection" in finding.kategori.lower()

@@ -2,8 +2,29 @@
 
 Türkçe: [README.tr.md](README.tr.md).
 
-A dependency-free Python desktop application and CLI named **TriageGuard** that scan code locally
-and can send selected source files directly to an AI provider over HTTPS when you configure your own key.
+TriageGuard is a dependency-free, open-source Python security scanner that runs classic local checks
+and can send selected source code directly to a user-chosen LLM API for deeper review.
+
+## Quick Start
+
+1. Install Python 3.10+ with Tkinter/Tcl.
+2. Clone or download this repository, open a terminal in the repository root, and run:
+
+```powershell
+py -3 main.py
+```
+
+3. Choose Gemini, OpenAI, or Anthropic, paste a key you created in that provider's account, choose a
+   model and source file/folder, accept the privacy notice, then start the scan.
+
+For a runnable offline CLI check (no API key or AI request):
+
+```powershell
+py -3 cli.py scan . --offline --language en --fail-on none
+```
+
+The desktop app and CLI do not install third-party Python packages. API keys are entered locally;
+they are not bundled with the repository or written to disk by TriageGuard.
 
 ## Features
 
@@ -102,12 +123,38 @@ validation. The offline benchmark measures only the deterministic local/static b
 not demonstrate live AI model quality or real-world detection rates. Live provider, GitHub upload,
 and Docker sandbox execution were not performed as part of the local test run.
 
-## Privacy
+## Privacy and Data Flow
 
-No application proxy, database, or telemetry is used. When a scan starts, source contents are
-sent directly to the selected provider's official HTTPS API. Review the provider's data terms and
-remove live secrets or personal data before scanning. Folder scans make one API request per
-eligible file.
+- TriageGuard has no application proxy, database, telemetry, analytics, or background third-party
+  service. Local checks run on your computer.
+- API keys are kept only in process memory by the desktop app and are not written to TriageGuard
+  logs or reports. The app sends source text directly to the official HTTPS API selected by the user;
+  the provider receives that request under its own account, retention, and privacy terms.
+- Scan input is not sent to TriageGuard's developers. For AI-assisted scans, selected source text
+  leaves your computer and goes to the chosen provider. Remove live credentials and personal data
+  before scanning, and review [Google's privacy terms](https://policies.google.com/privacy),
+  [OpenAI's privacy policy](https://openai.com/privacy/), and
+  [Anthropic's privacy policy](https://www.anthropic.com/privacy) as applicable.
+- Folder scans create a separate API request for each eligible file. TriageGuard does not claim
+  provider-side deletion, retention, training, or regional-processing behavior; verify those
+  settings directly with the provider.
+
+### `.env` and API Key Configuration
+
+The desktop app does not read a `.env` file automatically. It asks for the selected provider key
+in memory. The CLI also reads API keys from process environment variables, for example:
+
+```powershell
+$env:AI_SECURITY_MODEL1_API_KEY = "<provider-key>"
+$env:AI_SECURITY_MODEL1_PROVIDER = "openai"
+$env:AI_SECURITY_MODEL1 = "<model-id>"
+py -3 cli.py scan . --language en --fail-on none
+```
+
+If you choose to keep a local `.env` for your own shell tooling, it is not loaded by TriageGuard.
+Use a trusted shell method to export variables, keep the real `.env` untracked, and never commit
+keys. `.env.example` may contain variable names and placeholder values only; it must not contain a
+real API key.
 
 ## Dependencies
 

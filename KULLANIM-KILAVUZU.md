@@ -38,8 +38,9 @@
 - Tek dosyada en fazla ilk 200 KB okunur; klasör taramasında bu sınır dosya başınadır.
   İkili/boş dosyalar, desteklenmeyen uzantılar, hassas dosyalar ve dışlama kuralları atlanabilir.
 - Dosya içeriği onayınızdan sonra doğrudan seçilen sağlayıcının resmi HTTPS API'sine gider.
-  Aracı sunucu, uygulama veritabanı veya telemetri yoktur. Canlı anahtarları, kişisel verileri ve
-  özel nitelikli verileri taramadan önce maskeleyin.
+  Aracı sunucu, uygulama veritabanı, telemetri, analiz veya arka plan üçüncü parti hizmeti yoktur.
+  API anahtarları günlüklerde veya raporlarda açık biçimde yazılmaz. Canlı anahtarları, kişisel
+  verileri ve özel nitelikli verileri taramadan önce maskeleyin.
 - API anahtarı yalnızca uygulama çalışırken bellekte tutulur; uygulama kapandığında silinir.
 - **Derin tarama** varsayılan olarak kapalıdır. Açmak daha uzun sürebilir ve model/kullanıma bağlı
   olarak API ücretini artırabilir; kesin tutarı sağlayıcının fiyatlandırmasından kontrol edin.

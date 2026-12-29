@@ -25,6 +25,8 @@
 2. Paste that provider's key into **PROVIDER API KEY**. **Get API Key** opens the selected
    provider's key page. The UI has one key field; when you switch providers, each provider's key
    is kept separately in RAM for the current session. Keys are not written to disk.
+   TriageGuard never prints a key in logs or reports. Do not paste a key into source files,
+   screenshots, issue reports, or command-line arguments.
 3. Click **Load Available Models**. The app retrieves models accessible to the selected account.
    You may also type a model ID manually if it is available to your account.
 4. Choose one file with **Choose File** or a folder with **Choose Folder**. Folder scans display
@@ -36,8 +38,10 @@
 - At most the first 200 KB of a single file is read; the same limit applies per file in a folder.
   Binary/empty files, unsupported extensions, sensitive files, and excluded paths may be skipped.
 - After consent, source content is sent directly to the selected provider's official HTTPS API.
-  There is no application proxy, database, or telemetry. Mask live credentials, personal data,
-  and sensitive personal data before scanning.
+  There is no application proxy, database, telemetry, analytics, or background third-party
+  service. Mask live credentials, personal data, and sensitive personal data before scanning.
+  Review the selected provider's privacy and retention terms; TriageGuard does not control those
+  provider-side settings.
 - API keys are held only in memory while the app is running and are discarded when it closes.
 - **Deep Scan** is off by default. It may take longer and may increase API charges depending on the
   model and usage. Check the provider's pricing for exact costs.

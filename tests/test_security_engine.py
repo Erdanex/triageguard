@@ -25,6 +25,7 @@ from main import GuvenlikTarayiciApp
 from scanner_core import (
     Finding,
     ScanResult,
+    apply_safe_python_secret_patch,
     build_user_prompt,
     combine_scan_results,
     export_report_markdown,
@@ -39,6 +40,19 @@ FIXTURES = os.path.join(ROOT, "fixtures")
 
 
 class SecurityEngineTests(unittest.TestCase):
+    def test_safe_python_patch_requires_explicit_narrow_secret_assignment(self) -> None:
+        with tempfile.TemporaryDirectory() as root:
+            target = os.path.join(root, "sample.py")
+            with open(target, "w", encoding="utf-8") as output:
+                output.write('api_key = "hard-coded-secret"\nprint("unchanged")\n')
+            changed = apply_safe_python_secret_patch(target)
+            with open(target, "r", encoding="utf-8") as source:
+                updated = source.read()
+            self.assertEqual(changed, ["API_KEY"])
+            self.assertIn("import os", updated)
+            self.assertIn("os.environ.get('API_KEY')", updated)
+            self.assertTrue(os.path.exists(target + ".triageguard-backup"))
+
     def test_local_handoff_checks_line_and_evidence(self) -> None:
         with self.assertRaisesRegex(ValueError, "evidence"):
             verify_candidate({

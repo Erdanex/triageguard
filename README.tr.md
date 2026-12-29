@@ -2,6 +2,27 @@
 
 Kullanıcının kendi API anahtarıyla (**Google Gemini**, **OpenAI / ChatGPT** veya **Anthropic / Claude**) seçtiği kod ya da yapılandırma dosyasını yerel bilgisayarda analiz eden Python masaüstü uygulamasıdır.
 
+TriageGuard, klasik yerel güvenlik kontrollerini çalıştıran, kullanıcı tarafından seçilen LLM API'ye
+seçili kaynak kodu gönderebilen bağımsız bir Python güvenlik tarama aracıdır.
+
+## Hızlı Başlangıç
+
+1. Tkinter/Tcl bileşenleriyle Python 3.10 veya üzerini kurun.
+2. Depoyu klonlayın veya indirin; terminali depo kökünde açıp çalıştırın:
+
+```powershell
+py -3 main.py
+```
+
+3. Gemini, OpenAI veya Anthropic sağlayıcısını seçin; kendi hesabınızda oluşturduğunuz anahtarı
+   yerel arayüze yapıştırın, model ve kaynak dosya/klasörü seçip gizlilik onayından sonra taramayı başlatın.
+
+API anahtarı gerektirmeyen çevrimdışı örnek:
+
+```powershell
+py -3 cli.py scan . --offline --language tr --fail-on none
+```
+
 ## Öne Çıkan Özellikler
 
 - **TriageGuard yerel çalışır:** Sıfır dış bağımlılık (`pip install` gerektirmez). Yalnızca Python'un standart kütüphaneleri (`tkinter`, `urllib`, `json`, `threading`) kullanılır.
@@ -10,13 +31,13 @@ Kullanıcının kendi API anahtarıyla (**Google Gemini**, **OpenAI / ChatGPT** 
 - **Zaman Aşımına Karşı Akışlı (SSE) İletişim:** Gemini, ChatGPT ve Claude istekleri akışlı (streaming) olarak ve 300 saniyelik geniş zaman aşımı + geçici hata yeniden denemesi ile çalışır.
 - **Yapılandırılmış Güvenlik Raporu:** Risk skoru (0-100), genel durum, önem derecesine göre sıralanmış bulgu kartları (`Kritik`, `Yüksek`, `Orta`, `Düşük`, `Bilgi`), satır numarası, açıklama ve çözüm önerisi.
 - **İleri Düzey Manipülasyon ve Gizli Tehdit Koruması:** Prompt injection (doğrudan, çok satıra bölünmüş, Base64/Hex/ROT13/ters metin/kaçış dizisi), görünmez Unicode (*ASCII smuggling* / *Trojan Source*), karışık alfabe homoglifleri, `chr()`/`fromCharCode` gizleme ve koşullu arka kapılara karşı çift katmanlı (yerel + yapay zekâ) analiz.
-- **KVKK Aydınlatma Metni ve Açık Onay:** 6698 sayılı Kanun kapsamında veri işleme, yurt dışı API aktarımı ve sorumluluk reddi bilgilendirmesi uygulama içinde yer alır.
+- **Kısa Gizlilik ve Veri Akışı Bilgisi:** Uygulama API anahtarını ve tarama içeriğini yerel olarak ne şekilde işlediğini açık bir notla gösterir; veri aktarımı gizlenmez.
 - **İsteğe Bağlı Derin Tarama:** Masaüstü arayüzündeki kutuyla daha kapsamlı kod incelemesini açabilirsiniz. Etkinleştirildiğinde uygulama tarama öncesi bunun süreyi uzatabileceği ve API ücretini artırabileceği konusunda onay ister; kesin ücret sağlayıcının fiyatlandırmasına ve kullanıma bağlıdır.
 - **Türkçe / İngilizce Arayüz:** Üst çubuktaki dil seçicisinden arayüz dilini değiştirebilirsiniz. İngilizce seçildiğinde yeni taramaların model rapor metinleri de İngilizce üretilir; JSON alan adları mevcut şemayla uyumluluk için Türkçe kalır. İngilizce KVKK metni bilgilendirme amaçlı çeviridir; Türkiye için Türkçe metin esas alınır.
 - **Masaüstünde Klasör Taraması:** Dosya seçiminin yanındaki **Klasör Seç** düğmesiyle klasör taranabilir. Desteklenen kaynak uzantıları, `.scanignore`, hassas dosyalar, symlink'ler, varsayılan dışlama klasörleri ve dosya başına 200 KB sınırı uygulanır. Uygulama taramadan önce kaç dosyanın API'ye ayrı istekle gönderileceğini ve süre/maliyet artabileceğini bildirir.
 - **Rapor Dışa Aktarma:** Sonuçları tek tıkla **Markdown (`.md`)** dosyası olarak kaydedebilir veya **JSON** olarak panoya kopyalayabilirsiniz.
 
-> **Veri aktarımı:** Uygulama ara sunucu, veritabanı veya telemetri kullanmaz. Dosya taramasında en fazla ilk 200 KB; klasör taramasında her uygun kaynak dosyasının en fazla 200 KB'ı, onayınız ve API anahtarınızla doğrudan seçilen sağlayıcının sunucusuna gönderilir. Klasör taraması dosya başına ayrı API isteği oluşturur. Sağlayıcının veri saklama ve gizlilik koşullarını ayrıca inceleyin; hassas verileri ve canlı sırları önceden maskeleyin.
+> **Gizlilik ve veri akışı:** Uygulama ara sunucu, veritabanı, telemetri veya arka plan üçüncü parti hizmeti kullanmaz. API anahtarı RAM'de tutulur; günlük/hata çıktılarında açık anahtar gösterilmez. Yapay zekâ destekli taramada seçili dosya içeriği doğrudan seçilen sağlayıcının resmi HTTPS API'sine gider. Sağlayıcının veri saklama, eğitim ve gizlilik politikasını ayrı olarak inceleyin; canlı sırları ve kişisel verileri taramadan önce maskeleyin.
 
 ## Nasıl Çalıştırılır?
 
@@ -45,6 +66,14 @@ resmen eklenmiş değildir; bu bölüm tek başına lisans izni vermez.
    Tek alan seçili sağlayıcının anahtarını gösterir; Gemini, OpenAI ve Claude anahtarları oturum
    boyunca RAM'de ayrı tutulur. Anahtar diske yazılmaz.
 6. Plan modellerini yükleyin, dosya/klasör seçin, KVKK onayını işaretleyin ve taramayı başlatın.
+
+### `.env` ve API Anahtarı Yapılandırması
+
+Masaüstü uygulaması bir `.env` dosyasını otomatik okumaz; anahtarı RAM'de tutan giriş alanını
+kullanır. CLI anahtarları işlem ortam değişkenlerinden okur. `.env.example` yalnızca değişken
+adları ve yer tutucu değerleri içeren bir şablondur; gerçek anahtar içermez. Gerçek bir `.env`
+kullanmaya karar verirseniz TriageGuard onu otomatik yüklemez; değişkenleri güvenilir kabuk
+oturumuna veya gizli bilgi yöneticisine aktarın, gerçek anahtarı kaynak kontrolüne eklemeyin.
 
 ### Yöntem 1: Çift Tıklama
 `baslat.bat` dosyasına çift tıklayın.
